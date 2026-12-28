@@ -5,6 +5,8 @@ import matplotlib.pyplot as plt
 import string
 import re
 import os
+from functools import lru_cache
+import pymorphy3
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 from dask.array import positive
@@ -39,6 +41,26 @@ def custom_standardization2(input_data):
 
     # Схлопываем лишние пробелы
     return tf.strings.strip(tf.strings.regex_replace(x, r'\s+', ' '))
+
+morph = pymorphy3.MorphAnalyzer()
+
+@lru_cache(maxsize=50000)
+def lemmatize_word(word):
+    if word in ('emo_pos', 'emo_neg', '!', '?'):
+        return word
+    return morph.parse(word)[0].normal_form
+
+drop_chars = set(string.punctuation) - {'!', '?'}
+trans_table = str.maketrans({ch: ' ' for ch in drop_chars})
+
+def clean_and_lemmatize(text):
+    x = str(text).lower()
+    x = re.sub(r'<br\s*/?>', ' ', x)
+    x = re.sub(r'[:;=][-o\*]?[\)\]]+|\)+', ' emo_pos ', x)
+    x = re.sub(r'[:;=][-o\*]?[\(\[]+|\(+', ' emo_neg ', x)
+    x = re.sub(r'([!?])', r' \1 ', x)
+    x = x.translate(trans_table)
+    return ' '.join(lemmatize_word(w) for w in x.split())
 
 data = pd.read_csv("rusentitweet_full.csv")
 
@@ -81,6 +103,10 @@ data = data[(data['label'] == 1) | (data['label'] == 2) | (data['label'] == 3)]
 for i in range(len(data)):
     data.loc[data.index[i], 'label'] -= 1
 
+# Лемматизация
+data['text'] = data['text'].apply(clean_and_lemmatize)
+
+
 # разбиение датасета на входные признаки и выходной результат (риск социального конфликта)
 datasetin = data['text'].astype(str).to_numpy()
 datasetout = data['label'].astype(int).to_numpy()
@@ -90,6 +116,7 @@ for i in range(len(datasetin)):
     if maxlen < len(datasetin[i].split()):
         maxlen = len(datasetin[i].split())
 
+
 # разбиение на обучающую и тестовую выборку
 trainin, testin, trainout, testout = train_test_split(datasetin, datasetout, test_size=0.2, random_state=42)
 
@@ -97,7 +124,7 @@ max_features = 10000
 sequence_length = 70
 
 vectorize_layer = layers.TextVectorization(
-    standardize=custom_standardization2,
+    standardize=None,
     max_tokens=max_features,
     output_mode='int',
     output_sequence_length=sequence_length)
