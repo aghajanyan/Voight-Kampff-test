@@ -17,6 +17,8 @@ import tensorflow as tf
 from tensorflow.keras import layers
 from tensorflow.keras import losses
 
+import joblib
+
 def custom_standardization(input_data):
   lowercase = tf.strings.lower(input_data)
   stripped_html = tf.strings.regex_replace(lowercase, '<br />', ' ')
@@ -150,7 +152,7 @@ model.compile(
     metrics=['accuracy']
 )
 
-history = model.fit(trainin, trainout, epochs=10, batch_size=64, validation_data=(testin, testout))
+history = model.fit(trainin, trainout, epochs=5, batch_size=64, validation_data=(testin, testout))
 
 results = model.evaluate(testin, testout, return_dict=True)
 
@@ -164,5 +166,7 @@ plt.show()
 print("Loss:", results['loss'])
 print("Accuracy:", results['accuracy'])
 
+# сохранение модели
+model.save(f"NN-3 (acc. {results['accuracy']:.2f}).keras")
 
 print('done')
