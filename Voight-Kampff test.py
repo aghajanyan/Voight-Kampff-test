@@ -1,3 +1,6 @@
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+
 import tkinter as tk
 from tkinter import ttk
 import numpy as np
@@ -29,18 +32,49 @@ def clean_and_lemmatize(text):
     return ' '.join(lemmatize_word(w) for w in x.split())
 
 def on_click():
-    model = keras.models.load_model("NN-3 (acc. 0.67).keras")
-    preptext = clean_and_lemmatize(textbox.get("1.0", "end-1c"))
+    model = keras.models.load_model("NN-3 (acc. 0.66).keras")
 
-    logits = model.predict(tf.constant([preptext]))
-    output = tf.nn.softmax(logits, axis=-1).numpy()
+    firstanswer = "Вроде там нет моей проблемы. Можно мне оператора?"
 
-    result.config(text="Пользователь человек: " + str(output))
+    firstanswer = clean_and_lemmatize(firstanswer)
+    logits = model.predict(tf.constant([firstanswer]))
+    probs = tf.nn.softmax(logits, axis=-1).numpy()
+
+    neg1 = probs[0, 0]
+    neu1 = probs[0, 1]
+    pos1 = probs[0, 2]
+
+    secondanswer = clean_and_lemmatize(textbox.get("1.0", "end-1c"))
+
+    logits = model.predict(tf.constant([secondanswer]))
+    probs = tf.nn.softmax(logits, axis=-1).numpy()
+
+    neg2 = probs[0, 0]
+    neu2 = probs[0, 1]
+    pos2 = probs[0, 2]
+
+    emo1 = pos1 - neg1
+    emo2 = pos2 - neg2
+
+    if neu1 - neu2 > 0.2:
+        if (emo2 < 0) and (emo1 > 0):   #явное смещение в пользу негативности
+            result.config(text="Пользователь человек!", fg='green')
+
+        if neg2 > neg1:
+            if abs(emo1 - emo2) < 0.1:  #небольшое смещение в сторону негативности
+                result.config(text="Установить природу пользователя затруднительно!", fg='orange')
+            else:
+                result.config(text="Пользователь человек!", fg='green')
+
+        if (emo2 > emo1) and (emo2 > 0):   #смещение в сторону позитивности
+            result.config(text="Пользователь ИИ-агент!", fg="red")
+    else:
+        result.config(text="Пользователь ИИ-агент!", fg="red")
 
 
 
 root = tk.Tk()
-root.title("Voight-Kampff test v0.8")
+root.title("Voight-Kampff test v1.0")
 root.geometry("700x400")
 root.resizable(False, False)
 
@@ -57,19 +91,19 @@ description.pack(pady=(0, 20))
 plot = tk.Label(mainframe, text="Сценарий: обращение в техническую поддержку.", font=("Arial", 10))
 plot.pack(pady=(0, 10))
 
-User_q1 = tk.Label(mainframe, text="Пользователь: Здравствуйте. У меня возникла следующая проблема [ОПИСЫВАЕТ ПРОБЛЕМУ]", font=("Arial", 10), justify="left")
+User_q1 = tk.Label(mainframe, text="Пользователь: Здравствуйте. У меня возникла следующая проблема [ОПИСЫВАЕТ ПРОБЛЕМУ]", font=("Arial", 10), wraplength=600, justify="left")
 User_q1.pack(anchor="w", padx=12)
 
-AnnoyingAI_a1 = tk.Label(mainframe, text="ИИ-помощник: Здравсвуйте, пользователь! Я лучший ИИ-ассистент и призван \n"
-                                        "вам помочь с любой возникшей проблемой. Ознакомились ли вы с FAQ? [ВЫДАЕТ СПИСОК]", font=("Arial", 10), justify="left")
+AnnoyingAI_a1 = tk.Label(mainframe, text="ИИ-помощник: Здравсвуйте, пользователь! Я лучший ИИ-ассистент и призван вам "
+                                         "помочь с любой возникшей проблемой. Ознакомились ли вы с FAQ? [ВЫДАЕТ СПИСОК]", font=("Arial", 10), wraplength=600, justify="left")
 AnnoyingAI_a1.pack(anchor="w", padx=12)
 
-User_q2 = tk.Label(mainframe, text="Пользователь: Я просмотрел темы, но ничего подобного не нашёл. Можно мне оператора?", font=("Arial", 10), justify="left")
+User_q2 = tk.Label(mainframe, text="Пользователь: Вроде там нет моей проблемы. Можно мне оператора?", font=("Arial", 10), wraplength=600, justify="left")
 User_q2.pack(anchor="w", padx=12)
 
-AnnoyingAI_a2 = tk.Label(mainframe, text="ИИ-помощник: Ваша проблема похожа на категорию [тема проблемы] из FAQ. \n"
-                                         "Вы точно уверены, что там нет решения? Так можно значительно быстрее решить вашу проблему! \n"
-                                         "Увы, но операторы в настоящий момент загружены.", font=("Arial", 10), justify="left")
+AnnoyingAI_a2 = tk.Label(mainframe, text="ИИ-помощник: Ваша проблема похожа на категорию [тема проблемы] из FAQ. Вы точно уверены,"
+                                         "что там нет решения? Так можно значительно быстрее решить вашу проблему! "
+                                         "Увы, но операторы в настоящий момент загружены.", font=("Arial", 10), wraplength=600, justify="left")
 AnnoyingAI_a2.pack(anchor="w", padx=12)
 
 input_block = tk.Frame(mainframe)
